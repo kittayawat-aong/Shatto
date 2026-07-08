@@ -1,7 +1,9 @@
 import KeyboardShortcuts
 
 extension KeyboardShortcuts.Name {
-    static let captureRegion = Self("captureRegion", default: .init(.two, modifiers: [.command, .shift]))
+    // macOS's own screenshot shortcuts all live under ⌘⇧ (⌘⇧3/4/5, or a user remap
+    // that keeps the ⌘⇧ prefix) — ⌃⌘ avoids colliding with that whole family.
+    static let captureRegion = Self("captureRegion", default: .init(.two, modifiers: [.command, .control]))
 }
 
 enum HotkeyManager {
