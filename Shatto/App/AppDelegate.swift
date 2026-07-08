@@ -6,7 +6,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let statusBarController = StatusBarController()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        statusBarController.install()
+        statusBarController.install { [viewModel] in
+            viewModel.capture()
+        }
         HotkeyManager.register { [viewModel] in
             viewModel.capture()
         }
