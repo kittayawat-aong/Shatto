@@ -1,10 +1,9 @@
 import AppKit
-import SwiftUI
-import KeyboardShortcuts
 
 @MainActor
-final class StatusBarController {
+final class StatusBarController: NSObject {
     private var statusItem: NSStatusItem?
+    private let preferencesWindowController = PreferencesWindowController()
 
     func install() {
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
@@ -15,11 +14,13 @@ final class StatusBarController {
 
         let menu = NSMenu()
 
-        let recorderItem = NSMenuItem()
-        let recorderView = NSHostingView(rootView: RecorderMenuContent())
-        recorderView.frame = NSRect(x: 0, y: 0, width: 240, height: 36)
-        recorderItem.view = recorderView
-        menu.addItem(recorderItem)
+        let shortcutItem = NSMenuItem(
+            title: "Change Shortcut…",
+            action: #selector(showPreferences),
+            keyEquivalent: ""
+        )
+        shortcutItem.target = self
+        menu.addItem(shortcutItem)
 
         menu.addItem(.separator())
         menu.addItem(NSMenuItem(
@@ -31,16 +32,8 @@ final class StatusBarController {
         item.menu = menu
         statusItem = item
     }
-}
 
-private struct RecorderMenuContent: View {
-    var body: some View {
-        HStack {
-            Text("Capture Region")
-            Spacer()
-            KeyboardShortcuts.Recorder(for: .captureRegion)
-        }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 6)
+    @objc private func showPreferences() {
+        preferencesWindowController.show()
     }
 }
