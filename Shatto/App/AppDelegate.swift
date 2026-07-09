@@ -6,11 +6,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let statusBarController = StatusBarController()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        statusBarController.install { [viewModel] in
-            viewModel.capture()
+        statusBarController.install { [viewModel] mode in
+            viewModel.capture(mode: mode)
         }
-        HotkeyManager.register { [viewModel] in
-            viewModel.capture()
+        HotkeyManager.register { [viewModel] mode in
+            viewModel.capture(mode: mode)
         }
     }
 }

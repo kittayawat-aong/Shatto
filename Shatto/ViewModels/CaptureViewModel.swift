@@ -15,9 +15,9 @@ final class CaptureViewModel: ObservableObject {
         self.panelController = panelController ?? PreviewPanelController()
     }
 
-    func capture() {
+    func capture(mode: CaptureMode) {
         Task {
-            guard let result = try? await captureService.capture() else { return }
+            guard let result = try? await captureService.capture(mode: mode) else { return }
             latestCapture = result
             panelController.show(result)
         }

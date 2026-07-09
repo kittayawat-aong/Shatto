@@ -5,31 +5,78 @@ import SwiftUI
 final class PreviewPanelController {
     private var panel: NSPanel?
     private var dismissTask: Task<Void, Never>?
+    private var pendingResult: CaptureResult?
+    private let persistence = CapturePersistenceService()
 
-    private let panelSize = NSSize(width: 220, height: 160)
+    private let panelSize = NSSize(width: 250, height: 195)
     private let screenPadding: CGFloat = 20
-    private let autoDismissInterval: TimeInterval = 5
 
     func show(_ result: CaptureResult) {
         dismissTask?.cancel()
+        resolveOutgoingIfNeeded()
 
+        pendingResult = result
         let panel = panel ?? makePanel()
         self.panel = panel
 
-        panel.contentView = NSHostingView(rootView: ThumbnailPreviewView(result: result))
+        panel.contentView = NSHostingView(
+            rootView: ThumbnailPreviewView(
+                result: result,
+                onClose: { [weak self] in self?.discardAndHide() },
+                onSave: { [weak self] in self?.saveAndHide() },
+                onCopyImage: { [weak self] in self?.copyImage() },
+                onCopyPath: { [weak self] in self?.copyPath() }
+            )
+        )
         positionBottomRight(panel)
         panel.orderFrontRegardless()
 
-        dismissTask = Task { [weak self] in
-            try? await Task.sleep(nanoseconds: UInt64(self?.autoDismissInterval ?? 5) * 1_000_000_000)
-            guard !Task.isCancelled else { return }
-            self?.hide()
-        }
+        scheduleAutoDismiss()
     }
 
-    func hide() {
+    private func discardAndHide() {
         dismissTask?.cancel()
+        guard let result = pendingResult else { return }
+        persistence.discardTempFile(result)
+        pendingResult = nil
         panel?.orderOut(nil)
+    }
+
+    private func saveAndHide() {
+        dismissTask?.cancel()
+        guard let result = pendingResult else { return }
+        try? persistence.save(result, to: PreviewSettingsStore.shared.saveDirectory)
+        pendingResult = nil
+        panel?.orderOut(nil)
+    }
+
+    private func resolveOutgoingIfNeeded() {
+        guard let outgoing = pendingResult else { return }
+        try? persistence.save(outgoing, to: PreviewSettingsStore.shared.saveDirectory)
+        pendingResult = nil
+    }
+
+    private func copyImage() {
+        guard let result = pendingResult else { return }
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.writeObjects([result.image])
+    }
+
+    private func copyPath() {
+        guard let result = pendingResult else { return }
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(result.fileURL.path, forType: .string)
+    }
+
+    private func scheduleAutoDismiss() {
+        let duration = PreviewSettingsStore.shared.dismissDuration
+        guard duration != .never else { return }
+
+        dismissTask = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: UInt64(duration.rawValue * 1_000_000_000))
+            guard !Task.isCancelled else { return }
+            self?.saveAndHide()
+        }
     }
 
     private func makePanel() -> NSPanel {
@@ -43,7 +90,6 @@ final class PreviewPanelController {
         panel.isOpaque = false
         panel.backgroundColor = .clear
         panel.hasShadow = false
-        panel.ignoresMouseEvents = true
         panel.collectionBehavior = [.canJoinAllSpaces, .stationary]
         return panel
     }
